@@ -411,8 +411,9 @@ export class TerrainRenderer {
 					format,
 					usage: GPUTextureUsage.TEXTURE_BINDING | GPUTextureUsage.COPY_DST,
 				});
-			const diffuse = texture('terrain layer diffuse', 'bc7-rgba-unorm-srgb');
-			const normal = texture('terrain layer normal', 'bc7-rgba-unorm');
+			const isRgba = info.textureFormat === 'rgba8';
+			const diffuse = texture('terrain layer diffuse', isRgba ? 'rgba8unorm-srgb' : 'bc7-rgba-unorm-srgb');
+			const normal = texture('terrain layer normal', isRgba ? 'rgba8unorm' : 'bc7-rgba-unorm');
 			const data = new Float32Array(Math.max(1, info.layers.length) * LAYER_FLOATS);
 			for (const [i, layer] of info.layers.entries()) {
 				data.set(
@@ -469,7 +470,8 @@ export class TerrainRenderer {
 		if (layers === null || targets === undefined) {
 			throw new Error(`blob ${blob} isn't a terrain layer texture of this package`);
 		}
-		const { textureSize, textureLevels } = layers.info;
+		const { textureSize, textureLevels, textureFormat } = layers.info;
+		const isRgba = textureFormat === 'rgba8';
 		let bytes = 0;
 		const writes: TexelWrite[] = [];
 		const data = new Uint8Array(decoded.data);
@@ -478,16 +480,16 @@ export class TerrainRenderer {
 			for (let level = 0; level < textureLevels; level++) {
 				const size = Math.max(1, textureSize >> level);
 				const blocks = Math.ceil(size / 4);
-				const levelBytes = bc7LevelBytes(size);
+				const levelBytes = isRgba ? size * size * 4 : bc7LevelBytes(size);
 				if (offset + levelBytes > data.byteLength) {
 					throw new Error(`terrain layer blob ${blob} is shorter than its ${textureLevels} levels`);
 				}
 				writes.push({
 					destination: { texture: target.texture, mipLevel: level, origin: [0, 0, target.layer] },
 					data: data.subarray(offset, offset + levelBytes),
-					bytesPerRow: blocks * 16,
-					rowsPerImage: blocks,
-					size: [blocks * 4, blocks * 4, 1],
+					bytesPerRow: isRgba ? size * 4 : blocks * 16,
+					rowsPerImage: isRgba ? size : blocks,
+					size: isRgba ? [size, size, 1] : [blocks * 4, blocks * 4, 1],
 				});
 				offset += levelBytes;
 			}

@@ -233,7 +233,15 @@ export class Viewer {
 		renderer.water.setTable(pkg.water);
 		this.#waterLevels.setVolumes(pkg.water.volumes);
 		renderer.lights.setLights(pkg.lights.lights);
-		renderer.reflectionProbes.setProbes(pkg.reflectionProbes.probes);
+		const probeFmt = pkg.reflectionProbes.probes.some((p) => {
+			const entry = pkg.textures.entry(p.texture);
+			return entry?.status === 'ready' && entry.format === 'rgb9e5ufloat';
+		})
+			? 'rgb9e5ufloat'
+			: 'bc6h-rgb-ufloat';
+		if (renderer.reflectionProbes.setProbes(pkg.reflectionProbes.probes, probeFmt)) {
+			renderer.bindings.rebuild();
+		}
 		this.#updateVisibility();
 		this.#waterLevels.settle();
 		this.#applyEnvironment();

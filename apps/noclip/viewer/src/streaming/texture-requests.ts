@@ -1,6 +1,6 @@
 import type { ReadyTexture } from '@endfield/noclip-format/textures';
 
-import type { TextureBinding, TextureStore } from '../render/textures/texture-store.ts';
+import { type TextureBinding, type TextureStore, canSynthesizeMips } from '../render/textures/texture-store.ts';
 
 import type { StreamManager } from './stream-manager.ts';
 
@@ -40,6 +40,29 @@ const requestPieces = (
 		while (level + 1 < entry.mipCount && side >> level > cap) {
 			level++;
 		}
+	}
+	if (canSynthesizeMips(entry) && pieces.length > 1) {
+		for (let i = 0; i < integrated; i++) {
+			const blob = pieces[i].blob;
+			if (stream.isReady(blob)) {
+				stream.markUsed(blob);
+			}
+		}
+		let targetIdx = pieces.length - 1;
+		for (let i = 0; i < pieces.length; i++) {
+			if (pieces[i].firstLevel <= level) {
+				targetIdx = i;
+				break;
+			}
+		}
+		if (targetIdx >= integrated) {
+			const blob = pieces[targetIdx].blob;
+			if (stream.isReady(blob) && !textures.waiting(id, targetIdx)) {
+				stream.discard(blob);
+			}
+			stream.want(blob, priority / (1 + targetIdx));
+		}
+		return;
 	}
 	for (let i = 0; i < pieces.length; i++) {
 		const piece = pieces[i];

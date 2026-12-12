@@ -85,7 +85,7 @@ worker outputs by blob kind:
 | geometry                   | meshopt-decoded vertex streams (quantized positions, octahedral normals, UV0, UV1, tangents, colours), 4-byte-padded indices, UV transforms, and skin buffers |
 | surface                    | separate albedo and normal BC3 buffers                                                                                                                        |
 | splat                      | control, tint, and index arrays                                                                                                                               |
-| texture, layer, irradiance | decompressed bytes as stored                                                                                                                                  |
+| texture, layer, irradiance | decompressed bytes as stored, or RGBA8 / `rgb9e5ufloat` mip bytes decoded via `createImageBitmap` + `OffscreenCanvas` for `BlobCodec.Avif` blobs; `rgba8` textures skip intermediate mip pieces on direct jumps and synthesize missing coarser levels locally |
 
 a 16-bit UV set stays `unorm16x2` (dequantized in the vertex shader) unless the mesh's other UV set
 is float, in which case both become `float32x2`. a mesh without UV1 aliases UV0.
@@ -99,7 +99,17 @@ short frames.
 | --------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `package` | dev package name (served from `/packages/<name>/`), or a directory URL/path starting with `/`, `./`, `../`, or `http(s):/` |
 | `level`   | initial level id to pose over; falls back to the first level with instances if missing or empty                            |
+| `mode`    | `3d` skips an optional pre-baked `tour/manifest.json` and opens the full WebGPU 3D viewer directly                         |
+| `probe`   | initial probe id when opening a package in lightweight panoramic tour mode                                                 |
 
-the app syncs both via `history.replaceState` so reloads and shared links reopen the same package
-and level (all levels render either way; see [levels](streaming.md#levels)). local folder packages
-omit `package`.
+the app syncs `package`, `level`, `mode`, and `probe` via `history.replaceState` so reloads and
+shared links reopen the same view (all levels render either way in 3D mode; see
+[levels](streaming.md#levels)). local folder packages omit `package`.
+
+## panoramic tour entry
+
+a package may include an offline-baked `tour/manifest.json` and 3×2 AVIF cubemap colour/depth
+atlases under `tour/probes/` (generated offline via `apps/noclip/packer/src/bake-tour.ts`). when
+present and `mode=3d` is unset, `main.tsx` boots a zero-React, zero-TypeGPU WebGL2 360° + 6-DoF
+depth-raymarched tour without downloading `core.czar` or the 3D bundle; clicking **进入自由 3D 漫游**
+or **打开本地包（零流量 3D）** lazy-loads the full WebGPU 3D viewer at the current camera pose.
