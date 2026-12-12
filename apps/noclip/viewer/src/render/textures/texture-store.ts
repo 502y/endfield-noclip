@@ -86,6 +86,8 @@ export class TextureStore {
 	bytes = 0;
 	/** bumped whenever any texture's binding changes, so users can keep what they derived from bindings */
 	version = 0;
+	/** target longest mip side for new requests; 0 disables the limit */
+	maxTexels = 0;
 	/** by texture id: the {@link version} its binding last changed at (-1 before first change) */
 	#changed: Int32Array;
 	/** by texture id: {@link blendsLevels} (-1 unknown, 0 nearest, 1 linear) */

@@ -30,6 +30,7 @@ import type { ResidentSplat, ResidentHeights, ResidentLayer, ResidentSurface } f
 import { SHADOW_DEPTH_STATE, shadowDepthState } from '../lighting/shadow-map.ts';
 import { firstShadowLayer } from '../meshes/instance-culling.ts';
 
+import { splatLayerBlobs } from './splat-layer-blobs.ts';
 import { fsTerrainMain, fsTerrainShadow, fsTerrainWire, vsTerrain } from './terrain-shader.ts';
 
 const PAGE_SIDE = TERRAIN_PAGE_SAMPLES;
@@ -386,7 +387,7 @@ export class TerrainRenderer {
 
 	/**
 	 * sets the package's terrain layers: allocates their texture arrays and uploads their parameters. the
-	 * textures arrive through {@link uploadLayer}; detail draws once all have.
+	 * textures arrive through {@link uploadLayer}; each page draws detail once its own layers have arrived.
 	 *
 	 * @param info the manifest's detail section, or `null` to drop the current package's layers
 	 */
@@ -497,11 +498,6 @@ export class TerrainRenderer {
 		return { kind: 'layer', bytes };
 	}
 
-	/** whether every layer texture has arrived, so detail can draw */
-	get #layersReady(): boolean {
-		return this.#layers !== null && this.#layers.uploaded.size === this.#layers.targets.size;
-	}
-
 	/**
 	 * uploads a splat page into a free slot
 	 *
@@ -512,6 +508,9 @@ export class TerrainRenderer {
 	uploadSplat(decoded: DecodedSplat): ResidentSplat | null {
 		if (decoded.side !== SURFACE_SIDE || decoded.cells !== DETAIL_CELLS) {
 			throw new Error(`splat page of ${decoded.side}² with ${decoded.cells}² cells isn't supported`);
+		}
+		if (this.#layers === null) {
+			return null;
 		}
 		const slot = this.#freeDetailSlots.pop();
 		if (slot === undefined) {
@@ -537,6 +536,7 @@ export class TerrainRenderer {
 			kind: 'splat',
 			bytes: SURFACE_SIDE * SURFACE_SIDE * 4 + SURFACE_IMAGE_BYTES + decoded.index.byteLength,
 			slot,
+			layerBlobs: splatLayerBlobs(this.#layers.info, decoded.index),
 		};
 	}
 
@@ -657,7 +657,6 @@ export class TerrainRenderer {
 		}
 		const data = this.#patchData;
 		const words = this.#patchWords;
-		const layersReady = this.#layersReady;
 		// patches go in order of the first shadow layer their bounds reach, so each layer draws a prefix
 		if (this.#firstLayers.length < count) {
 			this.#firstLayers = new Uint8Array(this.#patchCapacity);
@@ -717,11 +716,14 @@ export class TerrainRenderer {
 			data[at + 14] = (SURFACE_SIDE - 2 * SURFACE_BORDER) / SURFACE_SIDE / covered.size;
 			data[at + 15] = SURFACE_BORDER / SURFACE_SIDE;
 			// layer uvs need world position: the node's corner (whole metres, exact in f32) and the eye's height
-			const splatPage = layersReady ? detail?.resident : undefined;
+			const splatPage = detail?.resident;
 			data[at + 16] = node.minX;
 			data[at + 17] = node.minZ;
 			data[at + 18] = eye[1];
-			words[at + 19] = splatPage?.kind === 'splat' ? splatPage.slot + 1 : 0;
+			words[at + 19] =
+				splatPage?.kind === 'splat' && this.#layers?.uploaded.isSupersetOf(splatPage.layerBlobs)
+					? splatPage.slot + 1
+					: 0;
 			for (let q = 1; q < quadrants; q++) {
 				const to = at + q * PATCH_FLOATS;
 				data.copyWithin(to, at, at + PATCH_FLOATS);
