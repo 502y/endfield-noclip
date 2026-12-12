@@ -39,6 +39,10 @@ the root defaults to `out/`; override with `NOCLIP_PACKAGES=/path`.
 - static files support `Range`, `ETag`, `Last-Modified`, and `cache-control: no-cache`. production
   deployments need range support and revalidation for `core.czar` (fixed name; other archives have
   content-derived names).
+- the packer writes a `core.czar.br` sibling. dev/preview serves it as `Content-Encoding: br`
+  for whole core requests accepting Brotli; ranges and local reads use the original archive.
+  on a static host enable precompressed Brotli with `Vary: Accept-Encoding` for `core.czar`
+  only. packages without a sibling still load unchanged.
 - multi-range `GET` requests (`bytes=a-b,c-d,…`) are answered as `multipart/byteranges` in requested
   order.
 - `GET /packages/index.json` (dev-only) lists non-hidden subdirectories containing a core archive

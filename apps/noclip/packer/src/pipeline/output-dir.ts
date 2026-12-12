@@ -2,7 +2,7 @@ import { readdir, rename, rm } from 'node:fs/promises';
 import { basename, dirname, join, resolve as resolvePath } from 'node:path';
 
 import { ignoreMissing } from '@endfield/install/util/errors';
-import { CORE_ARCHIVE } from '@endfield/noclip-format/manifest';
+import { CORE_ARCHIVE, CORE_BROTLI } from '@endfield/noclip-format/manifest';
 
 /** default output directory for packed noclip viewer packages */
 export const DEFAULT_OUT = new URL('../../../viewer/out/', import.meta.url);
@@ -13,6 +13,7 @@ export const DEFAULT_OUT = new URL('../../../viewer/out/', import.meta.url);
  */
 const PACKAGE_ENTRIES = new Set([
 	CORE_ARCHIVE,
+	CORE_BROTLI,
 	'shards',
 	'assets',
 	'irradiance',
